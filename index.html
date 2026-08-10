@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Checkers Game</title>
+
+    <style>
+        /* Page layout and overall appearance */
+        body {
+            font-family: Arial, sans-serif;
+            background: #1e293b;
+            color: white;
+            text-align: center;
+            margin: 0;
+            padding: 30px 15px;
+        }
+
+        h1 {
+            margin-bottom: 8px;
+        }
+
+        #status {
+            font-size: 18px;
+            margin-bottom: 20px;
+            font-weight: bold;
+        }
+
+        /* The checkerboard */
+        #board {
+            display: grid;
+            grid-template-columns: repeat(8, 70px);
+            grid-template-rows: repeat(8, 70px);
+            width: 560px;
+            height: 560px;
+            margin: 0 auto 20px;
+            border: 5px solid #111827;
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.35);
+        }
+
+        /* Each square is created by JavaScript */
+        .square {
+            width: 70px;
+            height: 70px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            box-sizing: border-box;
+            cursor: pointer;
+        }
+
+        .light {
+            background: #f1d9a7;
+        }
+
+        .dark {
+            background: #7b4f2c;
+        }
+
+        /* Checker pieces */
+        .piece {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            border: 3px solid #111827;
+            box-sizing: border-box;
+            box-shadow: inset 0 3px 5px rgba(255,255,255,0.25),
+                        0 3px 5px rgba(0,0,0,0.35);
+        }
+
+        .red {
+            background: #dc2626;
+        }
+
+        .black {
+            background: #111111;
+        }
+
+        /* Highlight the currently selected piece */
+        .selected {
+            outline: 4px solid #facc15;
+            outline-offset: 2px;
+        }
+
+        button {
+            padding: 10px 20px;
+            font-size: 16px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            background: #2563eb;
+            color: white;
+        }
+
+        button:hover {
+            background: #1d4ed8;
+        }
+
+        #message {
+            min-height: 24px;
+            margin-top: 12px;
+            color: #facc15;
+        }
+
+        /* Make the board fit smaller screens */
+        @media (max-width: 620px) {
+            #board {
+                width: 88vw;
+                height: 88vw;
+                grid-template-columns: repeat(8, 11vw);
+                grid-template-rows: repeat(8, 11vw);
+            }
+
+            .square {
+                width: 11vw;
+                height: 11vw;
+            }
+
+            .piece {
+                width: 7.5vw;
+                height: 7.5vw;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <h1>Checkers Game</h1>
+    <div id="status">Turn: Red</div>
+
+    <!-- JavaScript will populate this element with the 8 x 8 board. -->
+    <div id="board"></div>
+
+    <button id="resetButton">Reset Game</button>
+    <div id="message"></div>
+
+    <script>
+        /*
+         * Assignment 5.1 - Checkers
+         *
+         * This program uses JavaScript and the DOM to:
+         * 1. Create an 8 x 8 checkerboard.
+         * 2. Populate the board with checker pieces.
+         * 3. Allow a player to select and move a piece.
+         * 4. Restrict normal movement to one diagonal square.
+         * 5. Alternate turns between Red and Black.
+         */
+
+        const board = document.getElementById("board");
+        const status = document.getElementById("status");
+        const message = document.getElementById("message");
+        const resetButton = document.getElementById("resetButton");
+
+        const boardSize = 8;
+
+        let currentPlayer = "red";
+        let selectedPiece = null;
+
+        /*
+         * The board is stored as a two-dimensional array.
+         * null means the square is empty.
+         */
+        let gameBoard = [];
+
+        function createStartingBoard() {
+            gameBoard = [];
+
+            for (let row = 0; row < boardSize; row++) {
+                gameBoard[row] = [];
+
+                for (let col = 0; col < boardSize; col++) {
+                    gameBoard[row][col] = null;
+
+                    // Put pieces only on the dark squares.
+                    if ((row + col) % 2 === 1) {
+                        if (row < 3) {
+                            gameBoard[row][col] = "black";
+                        } else if (row > 4) {
+                            gameBoard[row][col] = "red";
+                        }
+                    }
+                }
+            }
+        }
+
+        /*
+         * Creates the visible board using nested loops.
+         * This follows the same basic DOM/nested-loop approach
+         * demonstrated in the chessboard tutorial.
+         */
+        function createBoard() {
+            board.innerHTML = "";
+
+            for (let row = 0; row < boardSize; row++) {
+                for (let col = 0; col < boardSize; col++) {
+
+                    const square = document.createElement("div");
+
+                    // Alternate light and dark squares.
+                    if ((row + col) % 2 === 0) {
+                        square.classList.add("square", "light");
+                    } else {
+                        square.classList.add("square", "dark");
+                    }
+
+                    square.dataset.row = row;
+                    square.dataset.col = col;
+
+                    const piece = gameBoard[row][col];
+
+                    if (piece !== null) {
+                        const pieceElement = document.createElement("div");
+                        pieceElement.classList.add("piece", piece);
+
+                        // Highlight the selected piece.
+                        if (
+                            selectedPiece &&
+                            selectedPiece.row === row &&
+                            selectedPiece.col === col
+                        ) {
+                            pieceElement.classList.add("selected");
+                        }
+
+                        square.appendChild(pieceElement);
+                    }
+
+                    square.addEventListener("click", handleSquareClick);
+                    board.appendChild(square);
+                }
+            }
+        }
+
+        /*
+         * Handles clicks on board squares.
+         */
+        function handleSquareClick(event) {
+            const square = event.currentTarget;
+            const row = Number(square.dataset.row);
+            const col = Number(square.dataset.col);
+            const piece = gameBoard[row][col];
+
+            // If there is no selected piece, select a piece belonging to the player.
+            if (selectedPiece === null) {
+                if (piece === currentPlayer) {
+                    selectedPiece = { row: row, col: col };
+                    message.textContent = "Piece selected. Choose a diagonal square.";
+                    createBoard();
+                } else {
+                    message.textContent = "Select one of your own pieces.";
+                }
+
+                return;
+            }
+
+            // Clicking another piece of the current player changes the selection.
+            if (piece === currentPlayer) {
+                selectedPiece = { row: row, col: col };
+                message.textContent = "Piece selected. Choose a diagonal square.";
+                createBoard();
+                return;
+            }
+
+            // Try to move the selected piece.
+            if (isValidMove(selectedPiece.row, selectedPiece.col, row, col)) {
+                movePiece(selectedPiece.row, selectedPiece.col, row, col);
+            } else {
+                message.textContent =
+                    "Invalid move. Move one empty diagonal square at a time.";
+            }
+        }
+
+        /*
+         * Checks whether a move follows the assignment's
+         * one-square-at-a-time restriction.
+         */
+        function isValidMove(fromRow, fromCol, toRow, toCol) {
+            // Destination must be empty.
+            if (gameBoard[toRow][toCol] !== null) {
+                return false;
+            }
+
+            const rowDifference = Math.abs(toRow - fromRow);
+            const colDifference = Math.abs(toCol - fromCol);
+
+            // A checker moves exactly one square diagonally.
+            return rowDifference === 1 && colDifference === 1;
+        }
+
+        /*
+         * Moves the piece and changes the player's turn.
+         */
+        function movePiece(fromRow, fromCol, toRow, toCol) {
+            gameBoard[toRow][toCol] = gameBoard[fromRow][fromCol];
+            gameBoard[fromRow][fromCol] = null;
+
+            selectedPiece = null;
+
+            // Switch between Red and Black.
+            currentPlayer = currentPlayer === "red" ? "black" : "red";
+
+            status.textContent =
+                "Turn: " + currentPlayer.charAt(0).toUpperCase() + currentPlayer.slice(1);
+
+            message.textContent = "Move completed.";
+
+            createBoard();
+        }
+
+        /*
+         * Reset the board to its original starting position.
+         */
+        function resetGame() {
+            currentPlayer = "red";
+            selectedPiece = null;
+            createStartingBoard();
+
+            status.textContent = "Turn: Red";
+            message.textContent = "Game reset.";
+
+            createBoard();
+        }
+
+        resetButton.addEventListener("click", resetGame);
+
+        // Start the game.
+        createStartingBoard();
+        createBoard();
+    </script>
+</body>
+</html>
